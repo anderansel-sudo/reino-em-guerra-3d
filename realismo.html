@@ -1,0 +1,368 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Reino em Guerra - Mundo Medieval</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#263b2c;font-family:Arial}
+canvas{display:block;touch-action:none}
+#hud{position:absolute;top:10px;left:10px;right:10px;z-index:2;display:flex;gap:7px;flex-wrap:wrap}
+.panel{background:#17251eeF;color:white;border:1px solid #c5a66a;border-radius:9px;padding:9px;font-size:12px}
+#notice{position:absolute;bottom:12px;left:10px;right:10px;text-align:center;color:white;background:#17251eeF;padding:10px;border-radius:10px;font-size:12px}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="panel">🏰 REINO MEDIEVAL</div>
+ <div class="panel">👥 <span id="pop">18</span></div>
+ <div class="panel">🌲 Floresta</div>
+ <div class="panel">☀️ <span id="clock">Manhã</span></div>
+</div>
+<div id="notice">Seu reino está acordando. Observe os habitantes!</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bb9ce);
+scene.fog=new THREE.Fog(0x9bb9ce,45,110);
+
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,250);
+camera.position.set(24,27,30);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,0,0);
+controls.enableDamping=true;
+controls.maxPolarAngle=Math.PI/2.15;
+controls.minDistance=12;
+controls.maxDistance=65;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xe6f1ff,0x526044,2));
+
+const sun=new THREE.DirectionalLight(0xffe0b0,3);
+sun.position.set(-20,35,15);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-45;
+sun.shadow.camera.right=45;
+sun.shadow.camera.top=45;
+sun.shadow.camera.bottom=-45;
+scene.add(sun);
+
+function mat(color,rough=.9){
+return new THREE.MeshStandardMaterial({color,roughness:rough});
+}
+function box(parent,x,y,z,w,h,d,color){
+const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
+m.position.set(x,y,z);
+m.castShadow=true;
+m.receiveShadow=true;
+parent.add(m);
+return m;
+}
+function cone(parent,x,y,z,r,h,color,n=4){
+const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,n),mat(color));
+m.position.set(x,y,z);
+m.rotation.y=Math.PI/4;
+m.castShadow=true;
+parent.add(m);
+return m;
+}
+
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(120,120),
+mat(0x66834c));
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// Grama em pequenos grupos
+for(let i=0;i<450;i++){
+const x=(Math.random()-.5)*105;
+const z=(Math.random()-.5)*105;
+if(Math.abs(x)<15&&Math.abs(z)<15)continue;
+const g=new THREE.Group();
+for(let j=0;j<3;j++){
+const blade=new THREE.Mesh(
+new THREE.ConeGeometry(.035,.35,4),
+mat(j%2?0x91a65b:0x748e46));
+blade.position.set((Math.random()-.5)*.2,.17,0);
+blade.rotation.z=(Math.random()-.5)*.5;
+g.add(blade);
+}
+g.position.set(x,0,z);
+scene.add(g);
+}
+
+// Rio
+const river=new THREE.Mesh(
+new THREE.PlaneGeometry(8,100),
+new THREE.MeshStandardMaterial({
+color:0x3986a1,roughness:.25,metalness:.12
+}));
+river.rotation.x=-Math.PI/2;
+river.position.set(-20,.035,0);
+scene.add(river);
+
+// Margens
+for(let z=-48;z<50;z+=2){
+for(let side of [-1,1]){
+const rock=new THREE.Mesh(
+new THREE.DodecahedronGeometry(.45,0),
+mat(0x777b69));
+rock.position.set(-20+side*(4.2+Math.random()*.4),.25,z);
+rock.scale.set(1,.6,1.3);
+scene.add(rock);
+}
+}
+
+// Ponte
+for(let z=-3;z<=3;z+=1.5){
+box(scene,-20,.55,z,8,.22,1.35,0x76502e);
+}
+for(let x of [-23.5,-16.5]){
+for(let z of [-3,3]){
+box(scene,x,1,z,.3,1.5,.3,0x65452b);
+}
+}
+
+// Estradas
+function road(x,z,w,d){
+const r=new THREE.Mesh(
+new THREE.BoxGeometry(w,.08,d),
+mat(0x9b8666));
+r.position.set(x,.05,z);
+scene.add(r);
+for(let i=0;i<Math.floor(w*d/2);i++){
+const stone=new THREE.Mesh(
+new THREE.BoxGeometry(.35,.08,.3),
+mat(i%2?0x9b927f:0xb0a28b));
+stone.position.set(x+(Math.random()-.5)*w,.12,z+(Math.random()-.5)*d);
+scene.add(stone);
+}
+}
+road(0,0,34,3);
+road(3,0,3,30);
+
+// Árvores detalhadas
+const trees=[];
+function tree(x,z,scale=1){
+const g=new THREE.Group();
+const trunk=new THREE.Mesh(
+new THREE.CylinderGeometry(.22,.35,2.4,8),
+mat(0x654329));
+trunk.position.y=1.2;
+g.add(trunk);
+for(let i=0;i<4;i++){
+const leaves=new THREE.Mesh(
+new THREE.ConeGeometry(1.5-i*.18,2.2,8),
+mat(i%2?0x285b34:0x356b3b));
+leaves.position.y=2+i*.75;
+leaves.castShadow=true;
+g.add(leaves);
+}
+g.position.set(x,0,z);
+g.scale.setScalar(scale);
+scene.add(g);
+trees.push(g);
+}
+for(let i=0;i<85;i++){
+let x=(Math.random()-.5)*90;
+let z=(Math.random()-.5)*90;
+if(Math.abs(x)<13&&Math.abs(z)<15)continue;
+if(Math.abs(x+20)<7)continue;
+tree(x,z,.75+Math.random()*.55);
+}
+
+// Castelo
+function castle(){
+const g=new THREE.Group();
+box(g,0,1.3,0,9,2.6,8,0xaaa18b);
+box(g,0,2.8,0,7,1,6,0x8d806a);
+for(let x of [-4,4]){
+for(let z of [-3.5,3.5]){
+box(g,x,3.1,z,2,5,2,0xb6aa91);
+cone(g,x,6.3,z,1.55,2.3,0x853d32);
+}
+}
+box(g,0,1.7,4.1,2,3.4,.2,0x49301e);
+box(g,0,3.5,0,2.8,2,2.8,0xb8aa8d);
+cone(g,0,5,0,2.1,2.6,0x863e32);
+for(let x of [-2,2]){
+box(g,x,2.2,-4.1,.6,.9,.2,0x463323);
+}
+g.position.set(0,0,0);
+scene.add(g);
+}
+castle();
+
+// Casas medievais
+function house(x,z,variant=0){
+const g=new THREE.Group();
+const wood=variant?0x98704b:0xb38a5e;
+box(g,0,1.2,0,4,2.4,3.5,wood);
+box(g,0,2.4,0,4.15,.18,3.65,0x49372b);
+const roof=new THREE.Group();
+for(let side of [-1,1]){
+const panel=new THREE.Mesh(
+new THREE.BoxGeometry(2.4,.18,4.1),
+mat(variant?0x59413a:0x713b31));
+panel.position.set(side*1.05,3.15,0);
+panel.rotation.z=side*.55;
+panel.castShadow=true;
+roof.add(panel);
+}
+g.add(roof);
+box(g,0,.85,1.78,.85,1.7,.12,0x49301f);
+for(let x of [-1.15,1.15]){
+box(g,x,1.4,1.85,.55,.65,.12,0x4b3425);
+box(g,x,1.4,1.77,.38,.48,.08,0x9db3ad);
+box(g,x,1.4,1.72,.07,.6,.12,0x63462b);
+box(g,x,1.4,1.72,.5,.07,.12,0x63462b);
+}
+box(g,-2.1,1.1,0,.18,2.2,.18,0x59402a);
+box(g,2.1,1.1,0,.18,2.2,.18,0x59402a);
+g.position.set(x,0,z);
+scene.add(g);
+return g;
+}
+house(9,7);
+house(15,8,1);
+house(10,-7,1);
+house(16,-8);
+house(-8,10,1);
+house(-12,7);
+
+// Poço
+const well=new THREE.Group();
+const ring=new THREE.Mesh(
+new THREE.CylinderGeometry(1,1.1,.8,12),
+mat(0x827a6b));
+ring.position.y=.4;
+well.add(ring);
+box(well,0,1.2,0,.15,1.5,.15,0x62452b);
+box(well,0,1.9,0,2,.15,.15,0x62452b);
+well.position.set(5,0,4);
+scene.add(well);
+
+// Pessoas
+const people=[];
+const clothes=[0x536f91,0x80543b,0x9a8249,0x59684a,0x744d69];
+function villager(x,z,index){
+const g=new THREE.Group();
+const shirt=mat(clothes[index%clothes.length]);
+const skin=mat(0xc58d69);
+const body=new THREE.Mesh(
+new THREE.CapsuleGeometry(.28,.55,4,8),shirt);
+body.position.y=.85;
+g.add(body);
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.23,14,12),skin);
+head.position.y=1.45;
+g.add(head);
+const hair=new THREE.Mesh(
+new THREE.SphereGeometry(.235,12,8,0,Math.PI*2,0,Math.PI/2),
+mat(0x493323));
+hair.position.y=1.52;
+g.add(hair);
+const legs=[];
+for(let side of [-1,1]){
+const leg=new THREE.Mesh(
+new THREE.BoxGeometry(.16,.55,.19),mat(0x49372b));
+leg.position.set(side*.14,.3,0);
+g.add(leg);legs.push(leg);
+}
+const arm=new THREE.Mesh(
+new THREE.BoxGeometry(.15,.55,.15),skin);
+arm.position.set(.36,.9,0);
+g.add(arm);
+g.position.set(x,0,z);
+scene.add(g);
+return {g,legs,arm,phase:Math.random()*6,
+target:new THREE.Vector3(
+Math.random()*22-11,0,Math.random()*22-11)};
+}
+for(let i=0;i<18;i++){
+people.push(villager(
+Math.random()*16-8,
+Math.random()*16-8,i));
+}
+
+// Carroças
+function cart(x,z){
+const g=new THREE.Group();
+box(g,0,.65,0,1.6,.35,2,0x80532e);
+for(let side of [-1,1]){
+const wheel=new THREE.Mesh(
+new THREE.CylinderGeometry(.48,.48,.18,12),
+mat(0x38271c));
+wheel.rotation.z=Math.PI/2;
+wheel.position.set(side*.9,.5,0);
+g.add(wheel);
+}
+g.position.set(x,0,z);
+scene.add(g);
+}
+cart(5,12);
+cart(-7,-10);
+
+// Iluminação e ciclo do dia
+let time=0;
+const clock=document.getElementById("clock");
+function animate(){
+requestAnimationFrame(animate);
+time+=.0008;
+sun.position.x=Math.cos(time)*35;
+sun.position.z=Math.sin(time)*25;
+sun.intensity=1.7+Math.sin(time)*.8;
+if(Math.sin(time)>.5)clock.textContent="Tarde";
+else if(Math.sin(time)<-.5)clock.textContent="Noite";
+else clock.textContent="Manhã";
+
+people.forEach(p=>{
+const pos=p.g.position;
+const dx=p.target.x-pos.x;
+const dz=p.target.z-pos.z;
+const dist=Math.hypot(dx,dz);
+p.phase+=.08;
+if(dist<.4){
+p.target.set(Math.random()*22-11,0,Math.random()*22-11);
+}else{
+pos.x+=dx/dist*.018;
+pos.z+=dz/dist*.018;
+p.g.rotation.y=Math.atan2(dx,dz);
+p.legs[0].rotation.x=Math.sin(p.phase)*.55;
+p.legs[1].rotation.x=-Math.sin(p.phase)*.55;
+p.arm.rotation.x=Math.sin(p.phase)*.25;
+}
+});
+controls.update();
+renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
